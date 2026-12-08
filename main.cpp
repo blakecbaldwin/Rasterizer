@@ -4,55 +4,23 @@
 #include <iostream>
 #include <cmath>
 
+#include "file_util.h"
+#include "triangleVertices.h"
+#include "roomVertices.h"
+#include "obj_loader.h"
+#include "billboard_props.h"
+#include "camera_tilt.h"
+
+#define STB_IMAGE_IMPLEMENTATION
+#include "stb_image.h"
+
+#include "load_texture.h"
+
 using namespace std;
 
-const char *vertexShaderSource = R"(#version 330 core
+const char *vertexShaderSource = load_file("vertex.glsl");
 
-layout (location = 0) in vec3 aPos;
-layout (location = 1) in vec2 aUV;
-layout (location = 2) in vec3 aNormal;
-
-uniform mat4 modelToWorld; //model
-uniform mat4 worldToCamera; //view
-uniform mat4 projection;
-uniform mat4 toClippingSpace; //clip
-
-out vec3 pos;
-out vec2 uv;
-out vec3 normal;
-out float height; // Pass the height to the fragment shader
-
-void main()
-{
-   gl_Position = toClippingSpace * projection * worldToCamera * modelToWorld * vec4(aPos, 1.0);
-   pos = aPos;
-   uv = aUV;
-   normal = aNormal;
-   // 0 at the bottom, 1 at the top
-   height = (aPos.y + 0.9) / 1.8; // Normalize the height to be between 0 and 1
-}
-)";
-
-const char *fragmentShaderTealSource = R"(#version 330 core
-
-in vec3 pos;
-in vec2 uv;
-in vec3 normal;
-in float height; // Receive the height from the vertex shader
-
-out vec4 FragColor;
-
-// Shader that blends two colors based on the height of the vertex. Creating a smooth gradient across multiple triangles. 
-void main()
-{
-   FragColor = vec4((pos.x+1)/2, (pos.y+1)/2, 0.0f, 1.0f);
-   // Define the bottom and top colors
-   vec4 bottomColor = vec4(0.15, 0.4, 1.0, 1.0);
-   vec4 topColor = vec4(1.0, 0.35, 0.7, 1.0);
-   // Blend the two colors using height
-   FragColor = bottomColor * (1 - height) + topColor * height;
-}
-)";
+const char *fragmentShaderTealSource = load_file("fragment.glsl");
 
 void framebuffer_size_callback(GLFWwindow *window, int width, int height)
 {
@@ -91,99 +59,321 @@ int main()
 
     unsigned int shaderProgramTriangle = compileShaderProgram(vertexShaderSource, fragmentShaderTealSource);
 
-    float triangleVertices[] = {
-        /*position*/-.9f, -.9f, -20.0f, /* uvs */ 0, 0, /*normals*/ 0, 0, 1,// Vertex one
-        /*position*/.9f,  -.9f, -20.0f, /* uvs */ 1, 0, /*normals*/ 0, 0, 1,// Vertex two
-        /*position*/.9f,  .9f,  -20.0f, /* uvs */ 1, 1, /*normals*/ 0, 0, 1,// Vertex three
-        
-        /*position*/-.9f, -.9f, -20.0f, /* uvs */ 0, 0, /*normals*/ 0, 0, 1,// Vertex one
-        /*position*/-.9f,  .9f, -20.0f, /* uvs */ 0, 1, /*normals*/ 0, 0, 1,// Vertex two
-        /*position*/.9f,  .9f,  -20.0f, /* uvs */ 1, 1, /*normals*/ 0, 0, 1,// Vertex three
-    };
+    const char *gradientVertexSource = load_file("gradient_vertex.glsl");
+    const char *gradientFragmentSource = load_file("gradient_fragment.glsl");
+    unsigned int shaderProgramMonkey = compileShaderProgram(gradientVertexSource, gradientFragmentSource);
 
+    unsigned int crateTextureID = load_texture("./images/crate.png");
+    unsigned int plantTextureID = load_texture("./images/potted_plant_64x64_claude.png");
+    unsigned int pineTextureID = load_texture("./images/pine_trees/Tree - Pine 00.png");
+    unsigned int widePineTextureID = load_texture("./images/pine_trees/Tree - Pine 04.png");
+
+    // First object
     unsigned int VAO_Triangle, VBO_Triangle;
     glGenVertexArrays(1, &VAO_Triangle);
     glGenBuffers(1, &VBO_Triangle);
     glBindBuffer(GL_ARRAY_BUFFER, VBO_Triangle);
     glBufferData(GL_ARRAY_BUFFER, sizeof(triangleVertices), triangleVertices, GL_STATIC_DRAW);
     glBindVertexArray(VAO_Triangle);
-    //positions
+    // positions
     glVertexAttribPointer(0, 3, GL_FLOAT, GL_FALSE, 8 * sizeof(float), (void *)0);
     glEnableVertexAttribArray(0);
-    //uvs
-    glVertexAttribPointer(1, 2, GL_FLOAT, GL_FALSE, 8 * sizeof(float), (void *)(3*sizeof(float)));
+    // uvs
+    glVertexAttribPointer(1, 2, GL_FLOAT, GL_FALSE, 8 * sizeof(float), (void *)(3 * sizeof(float)));
     glEnableVertexAttribArray(1);
-    //normals
-    glVertexAttribPointer(2, 3, GL_FLOAT, GL_FALSE, 8 * sizeof(float), (void *)(5*sizeof(float)));
+    // normals
+    glVertexAttribPointer(2, 3, GL_FLOAT, GL_FALSE, 8 * sizeof(float), (void *)(5 * sizeof(float)));
     glEnableVertexAttribArray(2);
+
+    // Second object
+    unsigned int VAO_Triangle_room, VBO_Triangle_room;
+    glGenVertexArrays(1, &VAO_Triangle_room);
+    glGenBuffers(1, &VBO_Triangle_room);
+    glBindBuffer(GL_ARRAY_BUFFER, VBO_Triangle_room);
+    glBufferData(GL_ARRAY_BUFFER, sizeof(roomVertices), roomVertices, GL_STATIC_DRAW);
+    glBindVertexArray(VAO_Triangle_room);
+    // positions
+    glVertexAttribPointer(0, 3, GL_FLOAT, GL_FALSE, 8 * sizeof(float), (void *)0);
+    glEnableVertexAttribArray(0);
+    // uvs
+    glVertexAttribPointer(1, 2, GL_FLOAT, GL_FALSE, 8 * sizeof(float), (void *)(3 * sizeof(float)));
+    glEnableVertexAttribArray(1);
+    // normals
+    glVertexAttribPointer(2, 3, GL_FLOAT, GL_FALSE, 8 * sizeof(float), (void *)(5 * sizeof(float)));
+    glEnableVertexAttribArray(2);
+
+    vector<float> modelVertices = loadObj("monkey.obj");
+    unsigned int VAO_Monkey, VBO_Monkey;
+    glGenVertexArrays(1, &VAO_Monkey);
+    glGenBuffers(1, &VBO_Monkey);
+    glBindBuffer(GL_ARRAY_BUFFER, VBO_Monkey);
+    glBufferData(GL_ARRAY_BUFFER, modelVertices.size() * sizeof(float), modelVertices.data(), GL_STATIC_DRAW);
+    glBindVertexArray(VAO_Monkey);
+    glVertexAttribPointer(0, 3, GL_FLOAT, GL_FALSE, 8 * sizeof(float), (void *)0);
+    glEnableVertexAttribArray(0);
+    glVertexAttribPointer(1, 2, GL_FLOAT, GL_FALSE, 8 * sizeof(float), (void *)(3 * sizeof(float)));
+    glEnableVertexAttribArray(1);
+    glVertexAttribPointer(2, 3, GL_FLOAT, GL_FALSE, 8 * sizeof(float), (void *)(5 * sizeof(float)));
+    glEnableVertexAttribArray(2);
+
+    int monkeyModelPointer = glGetUniformLocation(shaderProgramMonkey, "modelToWorld");
+    int monkeyViewPointer = glGetUniformLocation(shaderProgramMonkey, "worldToCamera");
+    int monkeyProjectionPointer = glGetUniformLocation(shaderProgramMonkey, "projection");
+    int monkeyClipPointer = glGetUniformLocation(shaderProgramMonkey, "toClippingSpace");
 
     int modelToWorldPointer = glGetUniformLocation(shaderProgramTriangle, "modelToWorld");
     int worldToCameraPointer = glGetUniformLocation(shaderProgramTriangle, "worldToCamera");
     int projectionPointer = glGetUniformLocation(shaderProgramTriangle, "projection");
     int toClippingSpacePointer = glGetUniformLocation(shaderProgramTriangle, "toClippingSpace");
 
-
     float nearPlane = .1f;
     float farPlane = 100.0f;
 
-    float FOV = 25;
-    float radians = FOV/360 * 2 * 3.14159265f;
-    float aspectRatio = 800/600.0f;
-    float top = nearPlane * tan(radians/2);
+    float FOV = 45;
+    FOV = 25;
+    float radians = FOV / 360 * 2 * 3.14159265f;
+    float aspectRatio = 800 / 600.0f;
+    float top = nearPlane * tan(radians / 2);
     float right = top * aspectRatio;
 
     float modelToWorld[] = {
-        1, 0, 0, 10, //
-        0, 1, 0, 0, //
-        0, 0, 1, 0, //
-        0, 0, 0, 1, //
+        1, 0, 0, 0,   //
+        0, 1, 0, 0,   //
+        0, 0, 1, -20, //
+        0, 0, 0, 1,   //
+    };
+
+    float modelToWorld_monkey[] = {
+        1, 0, 0, 3,
+        0, 1, 0, 0,
+        0, 0, 1, -20,
+        0, 0, 0, 1,
     };
 
     // Rotate the object around z
     float rotationDegrees = 45.0f; // Rotation angle in degrees
     float rotationRadians = rotationDegrees * 3.14159265f / 180.0f;
     // Update the modelToWorld matrix to include rotation
-    modelToWorld[0] = cos(rotationRadians);
-    modelToWorld[1] = -sin(rotationRadians);
-    modelToWorld[4] = sin(rotationRadians);
-    modelToWorld[5] = cos(rotationRadians);
+    modelToWorld_monkey[0] = cos(rotationRadians);
+    modelToWorld_monkey[1] = -sin(rotationRadians);
+    modelToWorld_monkey[4] = sin(rotationRadians);
+    modelToWorld_monkey[5] = cos(rotationRadians);
+
+    float modelToWorld_room[] = {
+        30, 0, 0,  0, //
+        0,  1, 0,  0, //
+        0,  0, 30, 0, //
+        0,  0, 0,  1, //
+    };
 
     float worldToCamera[] = {
-        1, 0, 0, -10, //
+        1, 0, 0, 0, //
         0, 1, 0, 0, //
         0, 0, 1, 0, //
         0, 0, 0, 1, //
     };
 
     float projection[] = {
-        1, 0, 0, 0, //
-        0, 1, 0, 0, //
-        0, 0, (nearPlane + farPlane), nearPlane*farPlane, //
-        0, 0, -1, 0, //
+        1,
+        0,
+        0,
+        0, //
+        0,
+        1,
+        0,
+        0, //
+        0,
+        0,
+        (nearPlane + farPlane),
+        nearPlane * farPlane, //
+        0,
+        0,
+        -1,
+        0, //
     };
 
     float toClippingSpace[] = {
-        nearPlane/right, 0, 0, 0, //
-        0, nearPlane/top, 0, 0, //
-        0, 0, -2/(farPlane-nearPlane), -(farPlane+nearPlane)/(farPlane-nearPlane), //
-        0, 0, 0, 1, //
+        nearPlane / right,
+        0,
+        0,
+        0, //
+        0,
+        nearPlane / top,
+        0,
+        0, //
+        0,
+        0,
+        -2 / (farPlane - nearPlane),
+        -(farPlane + nearPlane) / (farPlane - nearPlane), //
+        0,
+        0,
+        0,
+        1, //
     };
+
+    glEnable(GL_DEPTH_TEST);
+
+    float camera_right_x = 1;
+    float camera_right_z = 0;
+
+    float camera_forward_x = 0;
+    float camera_forward_z = -1;
+
+    float camera_x = 0;
+    float camera_z = 0;
+
+    float speed = .005f;
+
+    float rotation = 0;
+
+    double mouse_x = 0;
+    double mouse_y = 0;
+    bool last_hover = false;
 
     while (!glfwWindowShouldClose(window))
     {
-        glClearColor(0.f, 0.f, 0.f, 1.0f);
-        glClear(GL_COLOR_BUFFER_BIT);
+        // Game loop
 
+        // rotation
+        if (glfwGetWindowAttrib(window, GLFW_HOVERED))
+        {
+            double x;
+            double y;
+            glfwGetCursorPos(window, &x, &y);
+            if(last_hover){
+                //rotation
+                double delta_x = x - mouse_x;
+                double delta_y = y - mouse_y;
+
+                rotation -= delta_x * .01f;
+            }
+            else{
+
+            }
+            last_hover = true;
+            mouse_x = x;
+            mouse_y = y;
+        }
+        else{
+            last_hover = false;
+        }
+
+        float c = cos(rotation);
+        float s = sin(rotation);
+
+        camera_right_x = c;
+        camera_right_z = -s;
+        camera_forward_x = -s;
+        camera_forward_z = -c;
+
+        // Update
+        if (glfwGetKey(window, GLFW_KEY_A) == GLFW_PRESS)
+        {
+            camera_x -= camera_right_x * speed;
+            camera_z -= camera_right_z * speed;
+        }
+        if (glfwGetKey(window, GLFW_KEY_D) == GLFW_PRESS)
+        {
+            camera_x += camera_right_x * speed;
+            camera_z += camera_right_z * speed;
+        }
+        if (glfwGetKey(window, GLFW_KEY_W) == GLFW_PRESS)
+        {
+            camera_x += camera_forward_x * speed;
+            camera_z += camera_forward_z * speed;
+        }
+        if (glfwGetKey(window, GLFW_KEY_S) == GLFW_PRESS)
+        {
+            camera_x -= camera_forward_x * speed;
+            camera_z -= camera_forward_z * speed;
+        }
+
+        //Camera position
+        worldToCamera[3] = -(c * camera_x - s * camera_z);
+        worldToCamera[11] = -(s * camera_x + c * camera_z);
+
+        worldToCamera[0] = c;
+        worldToCamera[2] = -s;
+
+        worldToCamera[8] = s;
+        worldToCamera[10] = c;
+
+        applyCameraTilt(window, worldToCamera, c, s);
+
+        // Draw
+        glClearColor(0.f, 0.f, 0.f, 1.0f);
+        glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
+
+        // First object
         glUseProgram(shaderProgramTriangle);
+
+        glActiveTexture(GL_TEXTURE0);
+        glBindTexture(GL_TEXTURE_2D, plantTextureID);
+
+        float billboard_x = modelToWorld[3];
+        float billboard_z = modelToWorld[11];
+
+        float offset_x = billboard_x - camera_x;
+        float offset_z = billboard_z - camera_z;
+
+        float angle = atan2(offset_z, offset_x);
+        angle += 3.141/2;
+
+        modelToWorld[0] = cos(angle);
+        modelToWorld[2] = -sin(angle);
+        modelToWorld[8] = sin(angle);
+        modelToWorld[10] = cos(angle);
+
 
         glUniformMatrix4fv(modelToWorldPointer, 1, GL_TRUE, modelToWorld);
         glUniformMatrix4fv(worldToCameraPointer, 1, GL_TRUE, worldToCamera);
         glUniformMatrix4fv(projectionPointer, 1, GL_TRUE, projection);
         glUniformMatrix4fv(toClippingSpacePointer, 1, GL_TRUE, toClippingSpace);
 
-
         glBindVertexArray(VAO_Triangle);
         glDrawArrays(GL_TRIANGLES, 0, 6);
+
+
+
+
+
+
+
+
+        // Second object
+        glUseProgram(shaderProgramTriangle);
+         glActiveTexture(GL_TEXTURE0);
+        glBindTexture(GL_TEXTURE_2D, crateTextureID);
+
+        glUniformMatrix4fv(modelToWorldPointer, 1, GL_TRUE, modelToWorld_room);
+        glUniformMatrix4fv(worldToCameraPointer, 1, GL_TRUE, worldToCamera);
+        glUniformMatrix4fv(projectionPointer, 1, GL_TRUE, projection);
+        glUniformMatrix4fv(toClippingSpacePointer, 1, GL_TRUE, toClippingSpace);
+
+        glBindVertexArray(VAO_Triangle_room);
+        glDrawArrays(GL_TRIANGLES, 0, 24);
+
+        glUseProgram(shaderProgramTriangle);
+        glActiveTexture(GL_TEXTURE0);
+        glBindVertexArray(VAO_Triangle);
+
+        // Plants inside the room
+        drawBillboard(plantTextureID, modelToWorldPointer, camera_x, camera_z, -15, 0, -8, 0.9f);
+        drawBillboard(plantTextureID, modelToWorldPointer, camera_x, camera_z, 12, 0, 17, 1.1f);
+
+        // Trees outside the room
+        drawBillboard(pineTextureID, modelToWorldPointer, camera_x, camera_z, -7, 4.4f, -38, 6);
+        drawBillboard(widePineTextureID, modelToWorldPointer, camera_x, camera_z, 36, 3.05f, -11, 4.5f);
+        drawBillboard(pineTextureID, modelToWorldPointer, camera_x, camera_z, 9, 4.4f, 38, 6);
+        drawBillboard(widePineTextureID, modelToWorldPointer, camera_x, camera_z, -37, 3.05f, 8, 4.5f);
+
+        glUseProgram(shaderProgramMonkey);
+        glUniformMatrix4fv(monkeyModelPointer, 1, GL_TRUE, modelToWorld_monkey);
+        glUniformMatrix4fv(monkeyViewPointer, 1, GL_TRUE, worldToCamera);
+        glUniformMatrix4fv(monkeyProjectionPointer, 1, GL_TRUE, projection);
+        glUniformMatrix4fv(monkeyClipPointer, 1, GL_TRUE, toClippingSpace);
+        glBindVertexArray(VAO_Monkey);
+        glDrawArrays(GL_TRIANGLES, 0, modelVertices.size() / 8);
 
         glfwSwapBuffers(window);
         glfwPollEvents();
@@ -192,6 +382,12 @@ int main()
     glDeleteVertexArrays(1, &VAO_Triangle);
     glDeleteBuffers(1, &VBO_Triangle);
     glDeleteProgram(shaderProgramTriangle);
+
+    glDeleteVertexArrays(1, &VAO_Monkey);
+    glDeleteTextures(1, &pineTextureID);
+    glDeleteTextures(1, &widePineTextureID);
+    glDeleteBuffers(1, &VBO_Monkey);
+    glDeleteProgram(shaderProgramMonkey);
 
     glfwTerminate();
     return 0;
