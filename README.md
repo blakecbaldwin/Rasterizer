@@ -15,3 +15,4 @@
 `clang++ main.cpp src/glad.c -o ./bin/OpenGLApp -std=c++17 -I./dependencies/include ./dependencies/lib/mac_arm64/libglfw3.a -framework OpenGL -framework Cocoa -framework IOKit -framework CoreVideo`
 
 
+Pine Tree Assets from KnoblePersona at https://opengameart.org/content/pine-tree-pack 
