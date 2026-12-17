@@ -1,3 +1,4 @@
+// reusable function to draw a billboard sprite at a given position, facing the camera
 #pragma once
 
 #include <glad/glad.h>
